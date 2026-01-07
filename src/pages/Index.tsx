@@ -1,0 +1,253 @@
+import { useMemo } from 'react';
+import MainLayout from '@/components/layout/MainLayout';
+import CurrentTaskCard from '@/components/dashboard/CurrentTaskCard';
+import ScheduleTimeline from '@/components/dashboard/ScheduleTimeline';
+import StatsCard from '@/components/dashboard/StatsCard';
+import ProgressRing from '@/components/dashboard/ProgressRing';
+import UpcomingEvents from '@/components/dashboard/UpcomingEvents';
+import { BookOpen, CheckSquare, Users, Target, Clock, Moon, Sun } from 'lucide-react';
+import { useSchedule } from '@/hooks/useSchedule';
+import { useTasks } from '@/hooks/useTasks';
+import { usePeople } from '@/hooks/usePeople';
+import { useEvents } from '@/hooks/useEvents';
+import { useAcademic } from '@/hooks/useAcademic';
+import { toast } from 'sonner';
+import { useWeeklySchedule } from '@/hooks/useWeeklySchedule';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+
+export default function Index() {
+  const { schedule, currentTask, completeCurrentTask, postponeCurrentTask, completedCount: scheduleCompletedCount, progress: scheduleProgress } = useSchedule();
+  const { tasks } = useTasks();
+  const { people } = usePeople();
+  const { events } = useEvents();
+  const { stats } = useAcademic();
+  const { weeklySchedule, toggleWeeklyItemCompletion } = useWeeklySchedule();
+
+  const handleTaskComplete = () => {
+    completeCurrentTask();
+    toast.success('Görev tamamlandı! 🎉');
+  };
+
+  const handleTaskPostpone = () => {
+    postponeCurrentTask();
+    toast.info('Görev ertelendi');
+  };
+
+  const dayMap = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+  const todayName = dayMap[new Date().getDay()];
+  const todayDateStr = new Date().toISOString().split('T')[0];
+
+  const todayRoutines = weeklySchedule
+    .filter(item => item.day === todayName)
+    .sort((a, b) => a.startHour.localeCompare(b.startHour));
+
+  const handleRoutineToggle = (id: string) => {
+    toggleWeeklyItemCompletion(id, todayDateStr);
+    toast.success('Rutin durumu güncellendi');
+  };
+
+  const upcomingEventsFormatted = events
+    .filter(e => new Date(e.date) >= new Date())
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    .slice(0, 4)
+    .map(e => ({
+      ...e,
+      date: new Date(e.date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }),
+    }));
+
+  const weekTasks = tasks.filter(t => {
+    const taskDate = new Date(t.dueDate);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const weekFromNow = new Date();
+    weekFromNow.setDate(today.getDate() + 7);
+    weekFromNow.setHours(23, 59, 59, 999);
+    return taskDate >= today && taskDate <= weekFromNow && t.status !== 'completed';
+  }).length;
+
+  const academicProgress = Math.round((stats.learned / (stats.learned + stats.learning + stats.review + stats.notLearned)) * 100) || 0;
+
+  const nextRoutine = useMemo(() => {
+    const now = new Date();
+    const currentTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    return todayRoutines.find(routine => {
+      const isCompleted = routine.completedDates?.includes(todayDateStr);
+      return !isCompleted && routine.endHour > currentTimeStr;
+    });
+  }, [todayRoutines, todayDateStr]);
+
+  const routineProgress = useMemo(() => {
+    if (todayRoutines.length === 0) return 0;
+    const completedCount = todayRoutines.filter(r => r.completedDates?.includes(todayDateStr)).length;
+    return Math.round((completedCount / todayRoutines.length) * 100);
+  }, [todayRoutines, todayDateStr]);
+
+  const routineSublabel = `${todayRoutines.length} rutinden ${todayRoutines.filter(r => r.completedDates?.includes(todayDateStr)).length} tamamlandı`;
+
+  return (
+    <MainLayout>
+      {/* Header */}
+      <div className="mb-8 animate-fade-in">
+        <h1 className="text-4xl font-orbitron font-bold mb-2">
+          <span className="text-foreground">Merhaba, </span>
+          <span className="text-gradient-aurora">Kullanıcı</span>
+        </h1>
+        <p className="text-lg text-muted-foreground">
+          Bugün için {schedule.length} görevin var. Harika gidiyorsun! 🚀
+        </p>
+      </div>
+
+      {/* Main Grid */}
+      <div className="grid grid-cols-12 gap-6">
+        {/* Current Task area */}
+        <div className="col-span-12 lg:col-span-8 animate-scale-in">
+          {currentTask ? (
+            <CurrentTaskCard
+              time={currentTask.time}
+              title={currentTask.title}
+              description={currentTask.subject ? `${currentTask.subject} dersi çalışması` : undefined}
+              subject={currentTask.subject}
+              onComplete={handleTaskComplete}
+              onPostpone={handleTaskPostpone}
+            />
+          ) : nextRoutine ? (
+            <CurrentTaskCard
+              time={`${nextRoutine.startHour} - ${nextRoutine.endHour}`}
+              title={nextRoutine.activity}
+              description={nextRoutine.description || "Sıradaki rutinin başlama zamanı yaklaşıyor."}
+              subject="Rutin"
+              onComplete={() => handleRoutineToggle(nextRoutine.id)}
+              showPostpone={false}
+              icon={nextRoutine.type === 'sleep' ? Moon : Sun}
+            />
+          ) : (
+            <div className="glass-card p-8 text-center h-full flex flex-col items-center justify-center">
+              <h2 className="text-2xl font-orbitron font-bold text-gradient-aurora mb-2">
+                Tebrikler! 🎉
+              </h2>
+              <p className="text-muted-foreground">Bugünkü tüm görevlerini tamamladın!</p>
+            </div>
+          )}
+        </div>
+
+        {/* Progress Ring */}
+        <div className="col-span-12 lg:col-span-4 animate-scale-in" style={{ animationDelay: '100ms' }}>
+          <ProgressRing
+            progress={routineProgress}
+            label="Günlük İlerleme"
+            sublabel={routineSublabel}
+          />
+        </div>
+
+        {/* Stats Cards */}
+        <div className="col-span-6 lg:col-span-3 animate-fade-in" style={{ animationDelay: '150ms' }}>
+          <StatsCard
+            title="Akademik"
+            value={`${academicProgress}%`}
+            subtitle="Genel İlerleme"
+            icon={BookOpen}
+            trend={{ value: 5, isPositive: true }}
+            variant="purple"
+            className="border-primary/20"
+          />
+        </div>
+        <div className="col-span-6 lg:col-span-3 animate-fade-in" style={{ animationDelay: '200ms' }}>
+          <StatsCard
+            title="Görevler"
+            value={weekTasks.toString()}
+            subtitle="Bu Hafta"
+            icon={CheckSquare}
+            trend={{ value: 12, isPositive: true }}
+            variant="cyan"
+            className="border-secondary/20"
+          />
+        </div>
+        <div className="col-span-6 lg:col-span-3 animate-fade-in" style={{ animationDelay: '250ms' }}>
+          <StatsCard
+            title="Kişiler"
+            value={people.length.toString()}
+            subtitle="Kayıtlı"
+            icon={Users}
+            variant="pink"
+          />
+        </div>
+        <div className="col-span-6 lg:col-span-3 animate-fade-in" style={{ animationDelay: '300ms' }}>
+          <StatsCard
+            title="Etkinlikler"
+            value={upcomingEventsFormatted.length.toString()}
+            subtitle="Gelecek"
+            icon={Target}
+            trend={{ value: 2, isPositive: true }}
+            variant="purple"
+            className="border-primary/20"
+          />
+        </div>
+
+        {/* Routines & Timeline Grid */}
+        <div className="col-span-12 lg:col-span-7 space-y-6 animate-fade-in" style={{ animationDelay: '350ms' }}>
+          {/* Today's Routines */}
+          <div className="glass-card p-6">
+            <h3 className="font-orbitron font-bold text-lg mb-4 flex items-center gap-2">
+              <Clock className="w-5 h-5 text-primary" />
+              Bugünün Rutini
+            </h3>
+            <div className="space-y-3">
+              {todayRoutines.length > 0 ? (
+                todayRoutines.map(routine => {
+                  const isCompleted = routine.completedDates?.includes(todayDateStr);
+                  return (
+                    <div
+                      key={routine.id}
+                      className={cn(
+                        "flex items-center justify-between p-3 rounded-xl border transition-all duration-300",
+                        isCompleted
+                          ? "bg-green-500/10 border-green-500/20 opacity-60"
+                          : "bg-muted/30 border-border/50 hover:border-primary/30"
+                      )}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={cn(
+                          "w-10 h-10 rounded-lg flex items-center justify-center",
+                          routine.type === 'sleep' ? "bg-blue-500/10 text-blue-400" : "bg-primary/10 text-primary"
+                        )}>
+                          {routine.type === 'sleep' ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
+                        </div>
+                        <div>
+                          <p className={cn("font-semibold text-sm", isCompleted && "line-through")}>
+                            {routine.activity}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground uppercase tracking-widest">
+                            {routine.startHour} - {routine.endHour}
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant={isCompleted ? "ghost" : "neon"}
+                        className="h-8 text-xs px-3"
+                        onClick={() => handleRoutineToggle(routine.id)}
+                      >
+                        {isCompleted ? "Geri Al" : "Tamamla"}
+                      </Button>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="text-center text-muted-foreground text-sm italic py-4">Sakin bir gün... Hiç rutin yok.</p>
+              )}
+            </div>
+          </div>
+
+          <ScheduleTimeline items={schedule} />
+        </div>
+
+        {/* Upcoming Events */}
+        <div className="col-span-12 lg:col-span-5 animate-fade-in" style={{ animationDelay: '400ms' }}>
+          <UpcomingEvents events={upcomingEventsFormatted} />
+        </div>
+      </div>
+    </MainLayout>
+  );
+}
