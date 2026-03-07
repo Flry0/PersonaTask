@@ -15,14 +15,25 @@ import { toast } from 'sonner';
 import { useWeeklySchedule } from '@/hooks/useWeeklySchedule';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { useSettings } from '@/hooks/useSettings';
+import OnboardingDialog from '@/components/onboarding/OnboardingDialog';
 
 export default function Index() {
   const { schedule, currentTask, completeCurrentTask, postponeCurrentTask, completedCount: scheduleCompletedCount, progress: scheduleProgress } = useSchedule();
-  const { tasks } = useTasks();
+  const { tasks, toggleTaskStatus } = useTasks();
   const { people } = usePeople();
   const { events } = useEvents();
   const { stats } = useAcademic();
   const { weeklySchedule, toggleWeeklyItemCompletion } = useWeeklySchedule();
+  const { settings, updateSetting } = useSettings();
+
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour >= 5 && hour < 12) return 'Günaydın';
+    if (hour >= 12 && hour < 18) return 'İyi Günler';
+    if (hour >= 18 && hour < 22) return 'İyi Akşamlar';
+    return 'İyi Geceler';
+  };
 
   const handleTaskComplete = () => {
     completeCurrentTask();
@@ -42,19 +53,75 @@ export default function Index() {
     .filter(item => item.day === todayName)
     .sort((a, b) => a.startHour.localeCompare(b.startHour));
 
+  // Bugüne ait görevleri filtrele
+  const todayTasks = useMemo(() => {
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    return tasks
+      .filter(t => t.dueDate === todayStr)
+      .map(t => ({
+        id: `task-${t.id}`,
+        time: t.dueTime || '—',
+        title: t.title,
+        status: t.status === 'completed' ? 'completed' as const : t.status === 'in-progress' ? 'current' as const : 'upcoming' as const,
+        subject: t.subject,
+      }))
+      .sort((a, b) => a.time.localeCompare(b.time));
+  }, [tasks]);
+
+  // Schedule + bugünün görevlerini birleştir
+  const combinedSchedule = useMemo(() => {
+    return [...schedule, ...todayTasks].sort((a, b) => {
+      // completed en altta, current en üstte
+      const statusOrder = { current: 0, upcoming: 1, completed: 2 };
+      return statusOrder[a.status] - statusOrder[b.status];
+    });
+  }, [schedule, todayTasks]);
+
   const handleRoutineToggle = (id: string) => {
     toggleWeeklyItemCompletion(id, todayDateStr);
     toast.success('Rutin durumu güncellendi');
   };
 
-  const upcomingEventsFormatted = events
-    .filter(e => new Date(e.date) >= new Date())
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    .slice(0, 4)
-    .map(e => ({
-      ...e,
-      date: new Date(e.date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }),
-    }));
+  const upcomingEventsFormatted = useMemo(() => {
+    const combined = [
+      ...events.map(e => ({ ...e, isAuto: false })),
+      ...people
+        .filter(p => p.birthday)
+        .map(p => {
+          // Parse date parts directly to avoid timezone issues
+          const parts = p.birthday.split('-');
+          const bdayMonth = parseInt(parts[1], 10) - 1;
+          const bdayDay = parseInt(parts[2], 10);
+          const now = new Date();
+          const thisYearBday = new Date(now.getFullYear(), bdayMonth, bdayDay);
+          if (thisYearBday < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+            thisYearBday.setFullYear(now.getFullYear() + 1);
+          }
+          return {
+            id: `bday-${p.id}`,
+            title: `${p.firstName} ${p.lastName}'in Doğum Günü`,
+            date: `${thisYearBday.getFullYear()}-${String(thisYearBday.getMonth() + 1).padStart(2, '0')}-${String(thisYearBday.getDate()).padStart(2, '0')}`,
+            type: 'birthday' as const,
+            isAuto: true
+          };
+        })
+    ];
+
+    return combined
+      .filter(e => new Date(e.date) >= new Date(new Date().setHours(0, 0, 0, 0)))
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .slice(0, 4)
+      .map(e => {
+        // Parse date directly to avoid timezone issues
+        const dateParts = e.date.split('-');
+        const dateObj = new Date(parseInt(dateParts[0]), parseInt(dateParts[1]) - 1, parseInt(dateParts[2]));
+        return {
+          ...e,
+          date: dateObj.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }),
+        };
+      });
+  }, [events, people]);
 
   const weekTasks = tasks.filter(t => {
     const taskDate = new Date(t.dueDate);
@@ -88,14 +155,18 @@ export default function Index() {
 
   return (
     <MainLayout>
+      {!settings.userName && (
+        <OnboardingDialog onComplete={(name) => updateSetting('userName', name)} />
+      )}
+
       {/* Header */}
       <div className="mb-8 animate-fade-in">
-        <h1 className="text-4xl font-orbitron font-bold mb-2">
-          <span className="text-foreground">Merhaba, </span>
-          <span className="text-gradient-aurora">Kullanıcı</span>
+        <h1 className="text-2xl md:text-4xl font-orbitron font-bold mb-2">
+          <span className="text-foreground">{getGreeting()}, </span>
+          <span className="text-gradient-aurora">{settings.userName || 'Kullanıcı'}</span>
         </h1>
         <p className="text-lg text-muted-foreground">
-          Bugün için {schedule.length} görevin var. Harika gidiyorsun! 🚀
+          Bugün için {combinedSchedule.length} görevin var. Harika gidiyorsun! 🚀
         </p>
       </div>
 
@@ -148,7 +219,6 @@ export default function Index() {
             value={`${academicProgress}%`}
             subtitle="Genel İlerleme"
             icon={BookOpen}
-            trend={{ value: 5, isPositive: true }}
             variant="purple"
             className="border-primary/20"
           />
@@ -159,7 +229,6 @@ export default function Index() {
             value={weekTasks.toString()}
             subtitle="Bu Hafta"
             icon={CheckSquare}
-            trend={{ value: 12, isPositive: true }}
             variant="cyan"
             className="border-secondary/20"
           />
@@ -179,7 +248,6 @@ export default function Index() {
             value={upcomingEventsFormatted.length.toString()}
             subtitle="Gelecek"
             icon={Target}
-            trend={{ value: 2, isPositive: true }}
             variant="purple"
             className="border-primary/20"
           />
@@ -240,7 +308,13 @@ export default function Index() {
             </div>
           </div>
 
-          <ScheduleTimeline items={schedule} />
+          <ScheduleTimeline
+            items={combinedSchedule}
+            onToggleTask={(taskId) => {
+              toggleTaskStatus(taskId);
+              toast.success('Görev tamamlandı! 🎉');
+            }}
+          />
         </div>
 
         {/* Upcoming Events */}

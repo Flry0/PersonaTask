@@ -5,6 +5,9 @@ import { Plus, CheckCircle2, Circle, Clock, AlertTriangle, Trash2 } from 'lucide
 import { cn } from '@/lib/utils';
 import { useTasks } from '@/hooks/useTasks';
 import AddTaskDialog from '@/components/dialogs/AddTaskDialog';
+import { MentionText } from '@/components/ui/MentionInput';
+import PersonDetailDialog from '@/components/dialogs/PersonDetailDialog';
+import { Person } from '@/hooks/usePeople';
 import { toast } from 'sonner';
 
 const priorityConfig = {
@@ -23,6 +26,13 @@ export default function Tasks() {
   const { tasks, addTask, toggleTaskStatus, deleteTask } = useTasks();
   const [filter, setFilter] = useState<'all' | 'pending' | 'in-progress' | 'completed'>('all');
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [mentionPerson, setMentionPerson] = useState<Person | null>(null);
+  const [mentionDialogOpen, setMentionDialogOpen] = useState(false);
+
+  const handleMentionClick = (p: Person) => {
+    setMentionPerson(p);
+    setMentionDialogOpen(true);
+  };
 
   const filteredTasks = tasks.filter(task =>
     filter === 'all' ? true : task.status === filter
@@ -52,6 +62,7 @@ export default function Tasks() {
   };
 
   return (
+    <>
     <MainLayout>
       <AddTaskDialog
         open={dialogOpen}
@@ -60,29 +71,29 @@ export default function Tasks() {
       />
 
       {/* Header */}
-      <div className="flex items-center justify-between mb-8 animate-fade-in">
+      <div className="flex items-center justify-between mb-8 animate-fade-in px-1">
         <div>
-          <h1 className="text-4xl font-orbitron font-bold mb-2">
+          <h1 className="text-2xl md:text-4xl font-orbitron font-bold mb-2">
             <span className="text-gradient-aurora">Görevler</span>
           </h1>
           <p className="text-lg text-muted-foreground">
             Yapılacakları takip et, hedeflerine ulaş
           </p>
         </div>
-        <Button variant="neon" size="lg" onClick={() => setDialogOpen(true)}>
+        <Button variant="neon" size="lg" onClick={() => setDialogOpen(true)} className="flex-shrink-0">
           <Plus className="w-5 h-5" />
-          Yeni Görev
+          <span className="hidden sm:inline">Yeni Görev</span>
         </Button>
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex gap-2 mb-6 animate-fade-in" style={{ animationDelay: '100ms' }}>
+      <div className="flex gap-2 mb-6 animate-fade-in overflow-x-auto scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0" style={{ animationDelay: '100ms' }}>
         {(['all', 'pending', 'in-progress', 'completed'] as const).map((status) => (
           <button
             key={status}
             onClick={() => setFilter(status)}
             className={cn(
-              "px-4 py-2 rounded-lg font-medium transition-all duration-300",
+              "px-3 py-2 rounded-lg font-medium transition-all duration-300 whitespace-nowrap text-sm flex-shrink-0",
               filter === status
                 ? "bg-gradient-aurora text-white shadow-lg"
                 : "glass-card hover:bg-muted/50"
@@ -131,7 +142,7 @@ export default function Tasks() {
                     "font-semibold text-lg",
                     task.status === 'completed' && "line-through text-muted-foreground"
                   )}>
-                    {task.title}
+                    <MentionText text={task.title} onMentionClick={handleMentionClick} />
                   </h3>
                   {task.subject && (
                     <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
@@ -140,17 +151,19 @@ export default function Tasks() {
                   )}
                 </div>
                 {task.description && (
-                  <p className="text-muted-foreground text-sm mb-2">
-                    {task.description}
-                  </p>
+                  <MentionText
+                    text={task.description}
+                    className="text-muted-foreground text-sm mb-2"
+                    onMentionClick={handleMentionClick}
+                  />
                 )}
                 <div className="flex items-center gap-4 text-sm">
-                  <span className="flex items-center gap-1 text-muted-foreground">
+                  <span className="flex items-center gap-1 text-muted-foreground text-xs md:text-sm">
                     <Clock className="w-4 h-4" />
-                    {new Date(task.dueDate).toLocaleDateString('tr-TR', {
+                    {task.dueDate ? new Date(task.dueDate).toLocaleDateString('tr-TR', {
                       day: 'numeric',
                       month: 'short'
-                    })}
+                    }) : 'Tarih Yok'}
                     {task.dueTime && ` ${task.dueTime}`}
                   </span>
                   <span className={cn(
@@ -201,5 +214,12 @@ export default function Tasks() {
         </div>
       )}
     </MainLayout>
+
+    <PersonDetailDialog
+      person={mentionPerson}
+      open={mentionDialogOpen}
+      onOpenChange={setMentionDialogOpen}
+    />
+    </>
   );
 }

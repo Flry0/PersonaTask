@@ -9,6 +9,7 @@ export interface Note {
     date: string;
     lastModified: string;
     isPinned?: boolean;
+    media?: { type: 'photo' | 'video', url: string, name: string }[];
 }
 
 interface NotesContextType {

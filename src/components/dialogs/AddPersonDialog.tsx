@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Person } from '@/hooks/usePeople';
 
 interface AddPersonDialogProps {
@@ -113,16 +114,16 @@ export default function AddPersonDialog({ open, onOpenChange, onAdd, onUpdate, p
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="relationship">İlişki Türü</Label>
-              <select
-                id="relationship"
-                value={relationship}
-                onChange={(e) => setRelationship(e.target.value as Person['relationship'])}
-                className="w-full h-10 px-3 rounded-lg bg-muted/50 border border-border focus:border-accent-purple text-foreground"
-              >
-                {relationships.map((r) => (
-                  <option key={r.value} value={r.value}>{r.label}</option>
-                ))}
-              </select>
+              <Select value={relationship} onValueChange={(value: any) => setRelationship(value)}>
+                <SelectTrigger className="bg-muted/50 border-border focus:ring-accent-purple">
+                  <SelectValue placeholder="İlişki seçin" />
+                </SelectTrigger>
+                <SelectContent>
+                  {relationships.map((r) => (
+                    <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-2">

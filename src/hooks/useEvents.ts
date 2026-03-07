@@ -30,7 +30,7 @@ export function useEvents() {
   }, [setEvents]);
 
   const updateEvent = useCallback((id: string, updates: Partial<CalendarEvent>) => {
-    setEvents(prev => prev.map(event => 
+    setEvents(prev => prev.map(event =>
       event.id === id ? { ...event, ...updates } : event
     ));
   }, [setEvents]);

@@ -102,7 +102,7 @@ export default function Academic() {
       {/* Header */}
       <div className="flex items-center justify-between mb-8 animate-fade-in">
         <div>
-          <h1 className="text-4xl font-orbitron font-bold mb-2">
+          <h1 className="text-2xl md:text-4xl font-orbitron font-bold mb-2">
             <span className="text-gradient-aurora">Akademik Takip</span>
           </h1>
           <p className="text-lg text-muted-foreground">

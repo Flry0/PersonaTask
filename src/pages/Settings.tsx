@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Palette, Type, Sparkles, Layout, Database, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSettings } from '@/hooks/useSettings';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 
 const colorOptions = [
@@ -72,7 +73,7 @@ export default function Settings() {
 
       {/* Header */}
       <div className="mb-8 animate-fade-in">
-        <h1 className="text-4xl font-orbitron font-bold mb-2">
+        <h1 className="text-2xl md:text-4xl font-orbitron font-bold mb-2">
           <span className="text-gradient-aurora">Ayarlar</span>
         </h1>
         <p className="text-lg text-muted-foreground">
@@ -122,8 +123,8 @@ export default function Settings() {
         {/* Font Settings */}
         <div className="glass-card p-6 animate-fade-in" style={{ animationDelay: '150ms' }}>
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-xl bg-accent-cyan/20 flex items-center justify-center">
-              <Type className="w-5 h-5 text-neon-cyan" />
+            <div className="w-10 h-10 rounded-xl bg-secondary/20 flex items-center justify-center">
+              <Type className="w-5 h-5 text-secondary" />
             </div>
             <div>
               <h3 className="font-orbitron font-semibold">Yazı Tipi</h3>
@@ -138,7 +139,7 @@ export default function Settings() {
                 onClick={() => handleFontChange(font)}
                 className={cn(
                   "w-full p-4 rounded-xl border text-left transition-all duration-300",
-                  settings.font === font ? "border-accent-purple bg-accent-purple/10" : "border-border hover:border-accent-purple/50"
+                  settings.font === font ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"
                 )}
                 style={{ fontFamily: font }}
               >
@@ -154,8 +155,8 @@ export default function Settings() {
         {/* Glow Settings */}
         <div className="glass-card p-6 animate-fade-in" style={{ animationDelay: '200ms' }}>
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-xl bg-accent-purple/20 flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-neon-purple" />
+            <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
+              <Sparkles className="w-5 h-5 text-primary" />
             </div>
             <div>
               <h3 className="font-orbitron font-semibold">Işık Efektleri</h3>
@@ -199,8 +200,8 @@ export default function Settings() {
         {/* Layout Settings */}
         <div className="glass-card p-6 animate-fade-in" style={{ animationDelay: '250ms' }}>
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-xl bg-pink-400/20 flex items-center justify-center">
-              <Layout className="w-5 h-5 text-pink-400" />
+            <div className="w-10 h-10 rounded-xl bg-accent-pink/20 flex items-center justify-center">
+              <Layout className="w-5 h-5 text-accent-pink" />
             </div>
             <div>
               <h3 className="font-orbitron font-semibold">Arayüz</h3>
@@ -211,16 +212,17 @@ export default function Settings() {
           <div className="space-y-3">
             <div className="flex items-center justify-between p-3 rounded-xl bg-muted/30">
               <span className="text-sm">Varsayılan Açılış</span>
-              <select
-                className="bg-transparent text-sm text-accent-purple border-none focus:ring-0 cursor-pointer"
-                value={settings.defaultScreen}
-                onChange={(e) => updateSetting('defaultScreen', e.target.value)}
-              >
-                <option value="Dashboard">Dashboard</option>
-                <option value="Akademik">Akademik</option>
-                <option value="Görevler">Görevler</option>
-                <option value="İnsanlar">İnsanlar</option>
-              </select>
+              <Select value={settings.defaultScreen} onValueChange={(value) => updateSetting('defaultScreen', value)}>
+                <SelectTrigger className="w-[140px] bg-transparent border-none text-primary hover:bg-primary/10 transition-colors">
+                  <SelectValue placeholder="Seçiniz" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Dashboard">Dashboard</SelectItem>
+                  <SelectItem value="Akademik">Akademik</SelectItem>
+                  <SelectItem value="Görevler">Görevler</SelectItem>
+                  <SelectItem value="İnsanlar">İnsanlar</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="flex items-center justify-between p-3 rounded-xl bg-muted/30">
               <span className="text-sm">Sidebar Konumu</span>

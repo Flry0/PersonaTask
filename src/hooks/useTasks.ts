@@ -6,7 +6,7 @@ export interface Task {
   title: string;
   description?: string;
   subject?: string;
-  dueDate: string;
+  dueDate?: string;
   dueTime?: string;
   priority: 'low' | 'medium' | 'high';
   status: 'pending' | 'in-progress' | 'completed';

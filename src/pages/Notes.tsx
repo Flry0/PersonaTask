@@ -17,17 +17,24 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+import { MentionInput, MentionTextarea, MentionText } from '@/components/ui/MentionInput';
 import { cn } from '@/lib/utils';
+import { ImageLightbox } from '@/components/ui/ImageLightbox';
 import { toast } from 'sonner';
+import PersonDetailDialog from '@/components/dialogs/PersonDetailDialog';
+import { Person } from '@/hooks/usePeople';
 
 export default function Notes() {
     const { notes, addNote, updateNote, deleteNote, togglePin } = useUniversalNotes();
     const [searchQuery, setSearchQuery] = useState('');
     const [isAddingNote, setIsAddingNote] = useState(false);
     const [newNote, setNewNote] = useState({ title: '', content: '', category: '' });
+    const [noteMedia, setNoteMedia] = useState<{ type: 'photo' | 'video', url: string, name: string }[]>([]);
     const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
     const [editNoteData, setEditNoteData] = useState({ title: '', content: '', category: '' });
+    const [selectedMediaSrc, setSelectedMediaSrc] = useState<string | null>(null);
+    const [mentionPerson, setMentionPerson] = useState<Person | null>(null);
+    const [mentionDialogOpen, setMentionDialogOpen] = useState(false);
 
     const filteredNotes = notes.filter(note =>
         note.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -44,9 +51,11 @@ export default function Notes() {
             title: newNote.title.trim(),
             content: newNote.content.trim(),
             category: newNote.category.trim() || 'Genel',
-            isPinned: false
+            isPinned: false,
+            media: noteMedia
         });
         setNewNote({ title: '', content: '', category: '' });
+        setNoteMedia([]);
         setIsAddingNote(false);
         toast.success('Not eklendi! 📝');
     };
@@ -118,11 +127,11 @@ export default function Notes() {
                             </Button>
                         </div>
                         <div className="space-y-4">
-                            <Input
+                            <MentionInput
                                 placeholder="Başlık"
                                 className="text-lg font-bold bg-transparent border-b border-border/30 rounded-none px-0 focus:ring-0 focus:border-accent-purple"
                                 value={newNote.title}
-                                onChange={e => setNewNote({ ...newNote, title: e.target.value })}
+                                onChange={v => setNewNote({ ...newNote, title: v })}
                             />
                             <Input
                                 placeholder="Kategori (İsteğe bağlı)"
@@ -130,12 +139,52 @@ export default function Notes() {
                                 value={newNote.category}
                                 onChange={e => setNewNote({ ...newNote, category: e.target.value })}
                             />
-                            <Textarea
-                                placeholder="Bir şeyler yazın..."
+                            <MentionTextarea
+                                placeholder="Bir şeyler yazın... @ ile kişi etiketle"
                                 className="min-h-[200px] bg-transparent border-none p-0 focus:ring-0 resize-none text-base leading-relaxed"
                                 value={newNote.content}
-                                onChange={e => setNewNote({ ...newNote, content: e.target.value })}
+                                onChange={v => setNewNote({ ...newNote, content: v })}
                             />
+
+                            {/* Note Media Upload */}
+                            <div className="space-y-3">
+                                <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Medyalar</p>
+                                <div className="flex gap-2 flex-wrap">
+                                    {noteMedia.map((m, idx) => (
+                                        <div key={idx} className="relative w-16 h-16 rounded-xl border border-border/50 overflow-hidden group/media">
+                                            <img src={m.url} className="w-full h-full object-cover" />
+                                            <button
+                                                onClick={() => setNoteMedia(prev => prev.filter((_, i) => i !== idx))}
+                                                className="absolute top-1 right-1 bg-destructive/80 text-white rounded-full p-1 opacity-0 group-hover/media:opacity-100 transition-opacity"
+                                            >
+                                                <X className="w-3 h-3" />
+                                            </button>
+                                        </div>
+                                    ))}
+                                    <label className="w-16 h-16 rounded-xl border-2 border-dashed border-border flex items-center justify-center cursor-pointer hover:bg-muted/50 transition-colors">
+                                        <Plus className="w-5 h-5 text-muted-foreground" />
+                                        <input
+                                            type="file"
+                                            className="hidden"
+                                            accept="image/*,video/*"
+                                            onChange={(e) => {
+                                                const file = e.target.files?.[0];
+                                                if (file) {
+                                                    const reader = new FileReader();
+                                                    reader.onloadend = () => {
+                                                        setNoteMedia(prev => [...prev, {
+                                                            name: file.name,
+                                                            url: reader.result as string,
+                                                            type: file.type.startsWith('image') ? 'photo' : 'video'
+                                                        }]);
+                                                    };
+                                                    reader.readAsDataURL(file);
+                                                }
+                                            }}
+                                        />
+                                    </label>
+                                </div>
+                            </div>
                             <div className="flex justify-end gap-3 pt-4 border-t border-border/10">
                                 <Button variant="ghost" onClick={() => setIsAddingNote(false)}>Vazgeç</Button>
                                 <Button variant="neon" onClick={handleAddNote}>Notu Kaydet</Button>
@@ -156,9 +205,9 @@ export default function Notes() {
                         >
                             {editingNoteId === note.id ? (
                                 <div className="space-y-4 h-full flex flex-col">
-                                    <Input
+                                    <MentionInput
                                         value={editNoteData.title}
-                                        onChange={e => setEditNoteData({ ...editNoteData, title: e.target.value })}
+                                        onChange={v => setEditNoteData({ ...editNoteData, title: v })}
                                         className="font-bold bg-transparent border-b border-white/10 px-0 h-8 rounded-none"
                                     />
                                     <Input
@@ -167,9 +216,9 @@ export default function Notes() {
                                         className="text-xs text-accent-cyan bg-transparent border-b border-white/10 px-0 h-6 rounded-none uppercase tracking-widest"
                                         placeholder="Kategori"
                                     />
-                                    <Textarea
+                                    <MentionTextarea
                                         value={editNoteData.content}
-                                        onChange={e => setEditNoteData({ ...editNoteData, content: e.target.value })}
+                                        onChange={v => setEditNoteData({ ...editNoteData, content: v })}
                                         className="flex-1 bg-transparent border-none p-0 text-sm resize-none"
                                     />
                                     <div className="flex justify-end gap-2 pt-2">
@@ -217,9 +266,31 @@ export default function Notes() {
                                     </div>
 
                                     <div className="flex-1">
-                                        <p className="text-muted-foreground text-sm leading-relaxed whitespace-pre-wrap line-clamp-6 mb-4">
-                                            {note.content}
-                                        </p>
+                                        <MentionText
+                                            text={note.content}
+                                            className="text-muted-foreground text-sm leading-relaxed whitespace-pre-wrap line-clamp-6 mb-4"
+                                            onMentionClick={(p) => { setMentionPerson(p); setMentionDialogOpen(true); }}
+                                        />
+
+                                        {note.media && note.media.length > 0 && (
+                                            <div className="flex gap-2 flex-wrap mb-4">
+                                                {note.media.map((m, idx) => (
+                                                    <div
+                                                        key={idx}
+                                                        className="w-14 h-14 rounded-lg overflow-hidden border border-border/50 cursor-pointer hover:border-accent-cyan/50 transition-all"
+                                                        onClick={() => setSelectedMediaSrc(m.url)}
+                                                    >
+                                                        {m.type === 'photo' ? (
+                                                            <img src={m.url} className="w-full h-full object-cover" />
+                                                        ) : (
+                                                            <div className="w-full h-full flex items-center justify-center bg-black/20">
+                                                                <Clock className="w-4 h-4 text-white/50" />
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
                                     </div>
 
                                     <div className="flex flex-col gap-3 pt-4 border-t border-border/10 mt-auto">
@@ -249,6 +320,17 @@ export default function Notes() {
                     )}
                 </div>
             </div>
+
+            <ImageLightbox
+                src={selectedMediaSrc}
+                onClose={() => setSelectedMediaSrc(null)}
+            />
+
+            <PersonDetailDialog
+                person={mentionPerson}
+                open={mentionDialogOpen}
+                onOpenChange={setMentionDialogOpen}
+            />
         </MainLayout>
     );
 }

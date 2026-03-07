@@ -101,8 +101,8 @@ export default {
           "100%": { opacity: "1", transform: "scale(1)" },
         },
         "glow-pulse": {
-          "0%, 100%": { boxShadow: "0 0 20px hsl(270 100% 50% / 0.4)" },
-          "50%": { boxShadow: "0 0 40px hsl(270 100% 50% / 0.6)" },
+          "0%, 100%": { boxShadow: "0 0 20px hsl(var(--primary) / 0.4)" },
+          "50%": { boxShadow: "0 0 40px hsl(var(--primary) / 0.6)" },
         },
       },
       animation: {
@@ -114,8 +114,8 @@ export default {
         "glow-pulse": "glow-pulse 2s ease-in-out infinite",
       },
       backgroundImage: {
-        'gradient-aurora': 'linear-gradient(135deg, hsl(270 100% 50%) 0%, hsl(186 100% 50%) 100%)',
-        'gradient-aurora-soft': 'linear-gradient(135deg, hsl(270 100% 50% / 0.3) 0%, hsl(186 100% 50% / 0.3) 100%)',
+        'gradient-aurora': 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--secondary)) 100%)',
+        'gradient-aurora-soft': 'linear-gradient(135deg, hsl(var(--primary) / 0.3) 0%, hsl(var(--secondary) / 0.3) 100%)',
       },
     },
   },

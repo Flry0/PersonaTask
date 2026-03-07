@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import MainLayout from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,6 +30,25 @@ export default function WeeklySchedule() {
 
     const currentDay = getDayName(now);
     const currentHour = `${String(now.getHours()).padStart(2, '0')}:00`;
+    const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const scrollToCurrentHour = () => {
+            const currentHourElement = document.getElementById(`hour-${currentHour}`);
+            if (currentHourElement && scrollContainerRef.current) {
+                const container = scrollContainerRef.current;
+                const elementTop = currentHourElement.offsetTop;
+                container.scrollTo({
+                    top: elementTop - 100,
+                    behavior: 'smooth'
+                });
+            }
+        };
+
+        const timer = setTimeout(scrollToCurrentHour, 100);
+        return () => clearTimeout(timer);
+    }, [currentHour]);
+
     const [dialogOpen, setDialogOpen] = useState(false);
     const [selectedDay, setSelectedDay] = useState('Pzt');
     const [startHour, setStartHour] = useState('08:00');
@@ -37,6 +56,9 @@ export default function WeeklySchedule() {
     const [activity, setActivity] = useState('');
     const [description, setDescription] = useState('');
     const [type, setType] = useState<'activity' | 'sleep'>('activity');
+
+    // Mobile: selected day tab
+    const [mobileDay, setMobileDay] = useState(currentDay);
 
     const handleSlotClick = (day: string, hour: string) => {
         setSelectedDay(day);
@@ -74,33 +96,126 @@ export default function WeeklySchedule() {
         toast.success('Silindi');
     };
 
+    const openNewDialog = () => {
+        setSelectedDay('Pzt');
+        setStartHour('08:00');
+        setEndHour('09:00');
+        setActivity('');
+        setDescription('');
+        setType('activity');
+        setDialogOpen(true);
+    };
+
+    // Get items for a single day (mobile view)
+    const getItemsForDay = (day: string) => {
+        return weeklySchedule.filter(item => item.day === day)
+            .sort((a, b) => a.startHour.localeCompare(b.startHour));
+    };
+
     return (
         <MainLayout>
-
-            <div className="flex items-center justify-between mb-8 animate-fade-in">
-                <div>
-                    <h1 className="text-4xl font-orbitron font-bold mb-2">
-                        <span className="text-gradient-aurora">Haftalık Program</span>
-                    </h1>
-                    <p className="text-lg text-muted-foreground">
-                        Haftanı 24 saat boyunca planla ve rutinlerini yönet
-                    </p>
+            {/* STICKY HEADER */}
+            <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-xl pb-4 border-b border-border/20 mb-6 -mx-4 px-6 md:mx-0 md:px-0 pt-2">
+                <div className="flex items-center justify-between animate-fade-in">
+                    <div>
+                        <h1 className="text-2xl md:text-4xl font-orbitron font-bold mb-1 md:mb-2">
+                            <span className="text-gradient-aurora">Haftalık Program</span>
+                        </h1>
+                        <p className="text-sm md:text-lg text-muted-foreground hidden sm:block">
+                            Haftanı 24 saat boyunca planla ve rutinlerini yönet
+                        </p>
+                    </div>
+                    <Button variant="neon" size="lg" onClick={openNewDialog} className="flex-shrink-0">
+                        <Plus className="w-5 h-5 mr-0 md:mr-2" />
+                        <span className="hidden sm:inline">Yeni Rutin</span>
+                    </Button>
                 </div>
-                <Button variant="neon" size="lg" onClick={() => {
-                    setSelectedDay('Pzt');
-                    setStartHour('08:00');
-                    setEndHour('09:00');
-                    setActivity('');
-                    setDescription('');
-                    setType('activity');
-                    setDialogOpen(true);
-                }}>
-                    <Plus className="w-5 h-5 mr-2" /> Yeni Rutin
-                </Button>
             </div>
 
-            <div className="glass-card overflow-x-auto max-h-[70vh] relative">
-                <div className="min-w-[1000px]">
+            {/* MOBILE VIEW: Day tabs + list */}
+            <div className="md:hidden mt-4">
+                {/* Day selector tabs */}
+                <div className="flex gap-1 overflow-x-auto pb-3 -mx-4 px-4 scrollbar-hide">
+                    {DAYS.map(day => (
+                        <button
+                            key={day}
+                            onClick={() => setMobileDay(day)}
+                            className={cn(
+                                "flex-shrink-0 px-4 py-2 rounded-xl text-sm font-bold transition-all duration-200",
+                                mobileDay === day
+                                    ? "bg-gradient-aurora text-white shadow-lg"
+                                    : "glass-card text-muted-foreground hover:text-foreground",
+                                day === currentDay && mobileDay !== day && "border border-primary/40"
+                            )}
+                        >
+                            {day}
+                        </button>
+                    ))}
+                </div>
+
+                {/* Routines list for selected day */}
+                <div className="space-y-2 mt-2">
+                    {getItemsForDay(mobileDay).length > 0 ? (
+                        getItemsForDay(mobileDay).map(item => (
+                            <div
+                                key={item.id}
+                                className={cn(
+                                    "p-3 rounded-xl border relative group animate-fade-in",
+                                    item.color || "bg-secondary/20 text-secondary-foreground border-border/30"
+                                )}
+                            >
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                        {item.type === 'sleep' ? <Moon className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
+                                        <span className="font-bold text-sm">{item.activity}</span>
+                                    </div>
+                                    <button
+                                        onClick={(e) => handleDelete(item.id, e)}
+                                        className="p-1.5 rounded-lg hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-all"
+                                    >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+                                <div className="text-xs opacity-70 mt-1">
+                                    {item.startHour} - {item.endHour}
+                                </div>
+                                {item.description && (
+                                    <div className="text-xs opacity-60 mt-1">{item.description}</div>
+                                )}
+                            </div>
+                        ))
+                    ) : (
+                        <div className="py-12 text-center text-muted-foreground/40 italic glass-card rounded-xl">
+                            <Clock className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                            Bu günde rutin yok
+                        </div>
+                    )}
+
+                    <Button
+                        variant="outline"
+                        className="w-full border-dashed border-primary/30 text-primary hover:bg-primary/10"
+                        onClick={() => {
+                            setSelectedDay(mobileDay);
+                            setStartHour('08:00');
+                            setEndHour('09:00');
+                            setActivity('');
+                            setDescription('');
+                            setType('activity');
+                            setDialogOpen(true);
+                        }}
+                    >
+                        <Plus className="w-4 h-4 mr-2" />
+                        {mobileDay} günü için rutin ekle
+                    </Button>
+                </div>
+            </div>
+
+            {/* DESKTOP VIEW: Full grid */}
+            <div
+                ref={scrollContainerRef}
+                className="hidden md:block glass-card overflow-x-auto max-h-[70vh] relative scroll-smooth mt-4"
+            >
+                <div className="min-w-[900px]">
                     {/* Header - Sticky */}
                     <div className="grid grid-cols-[80px_repeat(7,1fr)] sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b border-border/50">
                         <div className="p-4 font-orbitron font-bold text-center text-muted-foreground">
@@ -121,10 +236,14 @@ export default function WeeklySchedule() {
 
                     {/* Grid */}
                     {HOURS.map(hour => (
-                        <div key={hour} className={cn(
-                            "grid grid-cols-[80px_repeat(7,1fr)] border-b border-border/30 hover:bg-muted/5 transition-colors",
-                            hour === currentHour && "bg-primary/5"
-                        )}>
+                        <div
+                            key={hour}
+                            id={`hour-${hour}`}
+                            className={cn(
+                                "grid grid-cols-[80px_repeat(7,1fr)] border-b border-border/30 hover:bg-muted/5 transition-colors",
+                                hour === currentHour && "bg-primary/5"
+                            )}
+                        >
                             {/* Time Column */}
                             <div className={cn(
                                 "p-3 text-sm font-medium text-center border-r border-border/30 flex items-center justify-center transition-colors",

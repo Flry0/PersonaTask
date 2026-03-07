@@ -8,6 +8,7 @@ import AddPersonDialog from '@/components/dialogs/AddPersonDialog';
 import PersonDetailDialog from '@/components/dialogs/PersonDetailDialog';
 import { toast } from 'sonner';
 import { Person } from '@/hooks/usePeople';
+import { ImageLightbox } from '@/components/ui/ImageLightbox';
 
 const relationshipConfig = {
   friend: { label: 'Arkadaş', icon: UsersIcon, color: 'text-neon-cyan bg-accent-cyan/10' },
@@ -23,6 +24,7 @@ export default function People() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
 
   const filteredPeople = people.filter(person => {
     const matchesSearch =
@@ -37,7 +39,8 @@ export default function People() {
   };
 
   const formatBirthday = (birthday: string) => {
-    const date = new Date(birthday);
+    const parts = birthday.split('-');
+    const date = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
     return date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
   };
 
@@ -78,9 +81,9 @@ export default function People() {
       />
 
       {/* Header */}
-      <div className="flex items-center justify-between mb-8 animate-fade-in">
+      <div className="flex items-center justify-between mb-8 animate-fade-in px-1">
         <div>
-          <h1 className="text-4xl font-orbitron font-bold mb-2">
+          <h1 className="text-2xl md:text-4xl font-orbitron font-bold mb-2">
             <span className="text-gradient-aurora">İnsanlar</span>
           </h1>
           <p className="text-lg text-muted-foreground">
@@ -90,14 +93,14 @@ export default function People() {
         <Button variant="neon" size="lg" onClick={() => {
           setSelectedPerson(null);
           setDialogOpen(true);
-        }}>
+        }} className="flex-shrink-0">
           <Plus className="w-5 h-5" />
-          Kişi Ekle
+          <span className="hidden sm:inline">Kişi Ekle</span>
         </Button>
       </div>
 
       {/* Search & Filter */}
-      <div className="flex gap-4 mb-6 animate-fade-in" style={{ animationDelay: '100ms' }}>
+      <div className="flex flex-col md:flex-row gap-3 md:gap-4 mb-6 animate-fade-in" style={{ animationDelay: '100ms' }}>
         <div className="flex-1 relative">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
           <input
@@ -108,13 +111,13 @@ export default function People() {
             className="w-full h-12 pl-12 pr-4 rounded-xl glass-card border-none focus:ring-2 focus:ring-primary/50 bg-card/50 text-foreground placeholder:text-muted-foreground"
           />
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0">
           {Object.entries(relationshipConfig).map(([key, config]) => (
             <button
               key={key}
               onClick={() => setFilterRelationship(filterRelationship === key ? null : key)}
               className={cn(
-                "px-4 py-2 rounded-xl font-medium transition-all duration-300",
+                "px-3 py-2 rounded-xl font-medium transition-all duration-300 whitespace-nowrap text-sm flex-shrink-0",
                 filterRelationship === key
                   ? "bg-gradient-aurora text-white shadow-[0_0_15px_hsl(var(--primary)/0.4)]"
                   : "glass-card hover:bg-muted/50"
@@ -156,7 +159,11 @@ export default function People() {
                   <img
                     src={person.avatar}
                     alt={`${person.firstName} ${person.lastName}`}
-                    className="w-14 h-14 rounded-xl object-cover border border-primary/20 group-hover:border-primary/50 transition-all block"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setLightboxSrc(person.avatar!);
+                    }}
+                    className="w-14 h-14 rounded-xl object-cover border border-primary/20 group-hover:border-primary/50 transition-all block cursor-zoom-in"
                   />
                 ) : (
                   <div className="w-14 h-14 rounded-xl bg-gradient-aurora flex items-center justify-center text-white font-orbitron font-bold text-lg group-hover:shadow-[0_0_15px_hsl(var(--primary)/0.4)] transition-all duration-300">
@@ -213,6 +220,10 @@ export default function People() {
           </p>
         </div>
       )}
+      <ImageLightbox
+        src={lightboxSrc}
+        onClose={() => setLightboxSrc(null)}
+      />
     </MainLayout>
   );
 }

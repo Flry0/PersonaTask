@@ -1,4 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
+import { Capacitor } from '@capacitor/core';
 
 export interface Settings {
     theme: string;
@@ -9,6 +12,7 @@ export interface Settings {
     defaultScreen: string;
     sidebarPosition: 'left' | 'right';
     isSidebarCollapsed: boolean;
+    userName: string;
 }
 
 const defaultSettings: Settings = {
@@ -20,12 +24,13 @@ const defaultSettings: Settings = {
     defaultScreen: 'Dashboard',
     sidebarPosition: 'left',
     isSidebarCollapsed: false,
+    userName: '',
 };
 
 interface SettingsContextType {
     settings: Settings;
     updateSetting: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
-    exportData: () => void;
+    exportData: () => Promise<void>;
     importData: (file: File) => void;
     clearAllData: () => void;
 }
@@ -46,22 +51,62 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         setSettings(prev => ({ ...prev, [key]: value }));
     };
 
-    const exportData = () => {
-        const data = {
-            settings: localStorage.getItem('personatask-settings'),
-            schedule: localStorage.getItem('personatask-schedule'),
-            tasks: localStorage.getItem('personatask-tasks'),
-            people: localStorage.getItem('personatask-people'),
-            events: localStorage.getItem('personatask-events'),
-            academic: localStorage.getItem('personatask-academic'),
-            weekly: localStorage.getItem('personatask-weekly-schedule'),
+    const exportData = async () => {
+        // Collect ALL personatask localStorage keys dynamically
+        const data: Record<string, string | null> = {};
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith('personatask-')) {
+                data[key] = localStorage.getItem(key);
+            }
+        }
+
+        // Add backup metadata for cross-platform compatibility
+        const backup = {
+            _meta: {
+                version: '2.0',
+                timestamp: new Date().toISOString(),
+                platform: /Mobi|Android/i.test(navigator.userAgent) ? 'mobile' : 'desktop',
+                keyCount: Object.keys(data).length,
+            },
+            data,
         };
 
-        const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+        const content = JSON.stringify(backup, null, 2);
+        const fileName = `personatask-backup-${new Date().toISOString().split('T')[0]}.json`;
+
+        if (Capacitor.isNativePlatform()) {
+            try {
+                // Write to temp file then share
+                const writtenFile = await Filesystem.writeFile({
+                    path: fileName,
+                    data: content,
+                    directory: Directory.Cache, // Use Cache for temporary files
+                    encoding: Encoding.UTF8,
+                });
+
+                await Share.share({
+                    title: 'PersonaTask Yedek',
+                    text: 'PersonaTask uygulama verileri yedek dosyası.',
+                    url: writtenFile.uri,
+                    dialogTitle: 'Yedeği şuraya kaydet...',
+                });
+            } catch (error) {
+                console.error('Mobile export error:', error);
+                // Fallback attempt
+                downloadBlob(new Blob([content], { type: 'application/json' }), fileName);
+            }
+        } else {
+            // Desktop standard download
+            downloadBlob(new Blob([content], { type: 'application/json' }), fileName);
+        }
+    };
+
+    const downloadBlob = (blob: Blob, fileName: string) => {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `personatask-backup-${new Date().toISOString().split('T')[0]}.json`;
+        a.download = fileName;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -73,24 +118,46 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         reader.onload = (e) => {
             try {
                 const content = e.target?.result as string;
-                const data = JSON.parse(content);
+                const parsed = JSON.parse(content);
 
-                if (data.settings) {
-                    setSettings(JSON.parse(data.settings));
-                    localStorage.setItem('personatask-settings', data.settings);
+                // Support both v2 format (with _meta + data) and legacy v1 format
+                if (parsed._meta && parsed.data) {
+                    // v2 format: keys are stored as-is
+                    const importedData = parsed.data as Record<string, string>;
+                    for (const [key, value] of Object.entries(importedData)) {
+                        if (key.startsWith('personatask-') && value) {
+                            localStorage.setItem(key, value);
+                            if (key === 'personatask-settings') {
+                                setSettings(JSON.parse(value));
+                            }
+                        }
+                    }
+                } else {
+                    // Legacy v1 format: map old shorthand keys to full keys
+                    const keyMap: Record<string, string> = {
+                        settings: 'personatask-settings',
+                        schedule: 'personatask-schedule',
+                        tasks: 'personatask-tasks',
+                        people: 'personatask-people',
+                        events: 'personatask-events',
+                        academic: 'personatask-academic',
+                        weekly: 'personatask-weekly-schedule',
+                    };
+
+                    for (const [shortKey, fullKey] of Object.entries(keyMap)) {
+                        if (parsed[shortKey]) {
+                            localStorage.setItem(fullKey, parsed[shortKey]);
+                            if (shortKey === 'settings') {
+                                setSettings(JSON.parse(parsed[shortKey]));
+                            }
+                        }
+                    }
                 }
-                if (data.schedule) localStorage.setItem('personatask-schedule', data.schedule);
-                if (data.tasks) localStorage.setItem('personatask-tasks', data.tasks);
-                if (data.people) localStorage.setItem('personatask-people', data.people);
-                if (data.events) localStorage.setItem('personatask-events', data.events);
-                if (data.academic) localStorage.setItem('personatask-academic', data.academic);
-                if (data.weekly) localStorage.setItem('personatask-weekly-schedule', data.weekly);
 
-                window.location.reload(); // Reload to apply all imported data
+                window.location.reload();
             } catch (err) {
                 console.error('Import failed', err);
-                // Toast is better handled in component, or we can import toast here? 
-                // Better to let component handle success/fail message if possible, or assume success implies reload.
+                alert('Yedekleme dosyası okunamadı. Geçerli bir PersonaTask yedekleme dosyası seçin.');
             }
         };
         reader.readAsText(file);

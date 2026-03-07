@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { MentionInput, MentionTextarea } from '@/components/ui/MentionInput';
 import { Task } from '@/hooks/useTasks';
 
 interface AddTaskDialogProps {
@@ -24,7 +24,7 @@ export default function AddTaskDialog({ open, onOpenChange, onAdd }: AddTaskDial
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title || !dueDate) return;
+    if (!title) return;
 
     onAdd({
       title,
@@ -55,11 +55,11 @@ export default function AddTaskDialog({ open, onOpenChange, onAdd }: AddTaskDial
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="title">Başlık *</Label>
-            <Input
+            <MentionInput
               id="title"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Görev başlığı"
+              onChange={setTitle}
+              placeholder="Görev başlığı — @ ile kişi etiketle"
               className="bg-muted/50 border-border focus:border-accent-purple"
               required
             />
@@ -67,11 +67,11 @@ export default function AddTaskDialog({ open, onOpenChange, onAdd }: AddTaskDial
 
           <div className="space-y-2">
             <Label htmlFor="description">Açıklama</Label>
-            <Textarea
+            <MentionTextarea
               id="description"
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Görev detayları..."
+              onChange={setDescription}
+              placeholder="Görev detayları... @ ile kişi etiketle"
               className="bg-muted/50 border-border focus:border-accent-purple resize-none"
               rows={3}
             />
@@ -110,14 +110,13 @@ export default function AddTaskDialog({ open, onOpenChange, onAdd }: AddTaskDial
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="dueDate">Tarih *</Label>
+              <Label htmlFor="dueDate">Tarih</Label>
               <Input
                 id="dueDate"
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
                 className="bg-muted/50 border-border focus:border-accent-purple"
-                required
               />
             </div>
 

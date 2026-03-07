@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
+import { ImageLightbox } from '@/components/ui/ImageLightbox';
 
 interface PersonDetailDialogProps {
     person: Person | null;
@@ -61,6 +62,8 @@ export default function PersonDetailDialog({ person: initialPerson, open, onOpen
     const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
     const [editNoteData, setEditNoteData] = useState({ title: '', content: '' });
     const [expandedNoteId, setExpandedNoteId] = useState<string | null>(null);
+
+    const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
 
     if (!person) return null;
 
@@ -195,7 +198,8 @@ export default function PersonDetailDialog({ person: initialPerson, open, onOpen
                                         <img
                                             src={person.avatar}
                                             alt={`${person.firstName} ${person.lastName}`}
-                                            className="w-24 h-24 rounded-full object-cover border-2 border-accent-purple/50 mb-4 glow-purple"
+                                            onClick={() => setLightboxSrc(person.avatar!)}
+                                            className="w-24 h-24 rounded-full object-cover border-2 border-accent-purple/50 mb-4 glow-purple cursor-pointer hover:scale-105 transition-transform"
                                         />
                                     ) : (
                                         <div className="w-24 h-24 rounded-full bg-gradient-aurora flex items-center justify-center text-white font-orbitron font-bold text-3xl mb-4 glow-purple">
@@ -459,9 +463,13 @@ export default function PersonDetailDialog({ person: initialPerson, open, onOpen
 
                                             <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
                                                 {folder.media.map(m => (
-                                                    <div key={m.id} className="aspect-square rounded-lg border border-border/30 relative group/media overflow-hidden bg-card/50 shadow-inner">
+                                                    <div
+                                                        key={m.id}
+                                                        className="aspect-square rounded-lg border border-border/30 relative group/media overflow-hidden bg-card/50 shadow-inner cursor-pointer"
+                                                        onClick={() => setLightboxSrc(m.url)}
+                                                    >
                                                         {m.type === 'photo' ? (
-                                                            <img src={m.url} alt={m.name} className="w-full h-full object-cover" />
+                                                            <img src={m.url} alt={m.name} className="w-full h-full object-cover group-hover/media:scale-110 transition-transform" />
                                                         ) : (
                                                             <div className="w-full h-full flex items-center justify-center bg-black/40">
                                                                 <Film className="w-6 h-6 text-white/50" />
@@ -577,11 +585,9 @@ export default function PersonDetailDialog({ person: initialPerson, open, onOpen
                                                             </div>
                                                         </div>
                                                     </div>
-                                                    {expandedNoteId === note.id && (
-                                                        <div className="p-4 pt-1 text-sm text-muted-foreground/90 whitespace-pre-wrap border-t border-white/5 bg-white/5 leading-relaxed italic">
-                                                            {note.content}
-                                                        </div>
-                                                    )}
+                                                    <div className="p-4 pt-1 text-sm text-muted-foreground/90 whitespace-pre-wrap border-t border-white/5 bg-white/5 leading-relaxed italic mt-2">
+                                                        {note.content}
+                                                    </div>
                                                 </>
                                             )}
                                         </div>
@@ -614,6 +620,11 @@ export default function PersonDetailDialog({ person: initialPerson, open, onOpen
                     </div>
                 </Tabs>
             </DialogContent>
+            {/* Lightbox */}
+            <ImageLightbox
+                src={lightboxSrc}
+                onClose={() => setLightboxSrc(null)}
+            />
         </Dialog>
     );
 }

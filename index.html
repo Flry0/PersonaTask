@@ -1,20 +1,44 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PersonaTask – Neon Aurora | Kişisel Yaşam Yönetim Sistemi</title>
-    <meta name="description" content="Akademik takip, görev yönetimi, kişi bilgileri ve hatırlatıcıları tek uygulamada birleştiren futuristik kişisel yaşam yönetim sistemi." />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>PersonaTask | Kişisel Yaşam Yönetim Sistemi</title>
+    <meta
+      name="description"
+      content="Akademik takip, görev yönetimi, kişi bilgileri ve hatırlatıcıları tek uygulamada birleştiren futuristik kişisel yaşam yönetim sistemi."
+    />
     <meta name="theme-color" content="#0B0F1A" />
-    
-    <meta property="og:title" content="PersonaTask – Neon Aurora" />
-    <meta property="og:description" content="Akademik takip, görev yönetimi, kişi bilgileri ve hatırlatıcıları tek uygulamada birleştiren futuristik kişisel yaşam yönetim sistemi." />
-    <meta property="og:type" content="website" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta name="apple-mobile-web-app-title" content="PersonaTask" />
 
-    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+
+    <meta property="og:title" content="PersonaTask" />
+    <meta
+      property="og:description"
+      content="Akademik takip, görev yönetimi, kişi bilgileri ve hatırlatıcıları tek uygulamada birleştiren futuristik kişisel yaşam yönetim sistemi."
+    />
+    <meta property="og:type" content="website" />
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js").catch(() => {});
+        });
+      }
+    </script>
   </body>
 </html>
